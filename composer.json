@@ -16,7 +16,7 @@
         "vimeo/psalm": "^7.0"
     },
     "require-dev": {
-        "interaction-design-foundation/coding-standard": "^1.0-RC1",
+        "interaction-design-foundation/coding-standard": "^1.1",
         "phpunit/phpunit": "^12.5 || ^13.2"
     },
     "minimum-stability": "dev",
