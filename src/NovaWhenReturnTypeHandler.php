@@ -7,9 +7,7 @@ use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TClosure;
-use Psalm\Type\Atomic\TFalse;
 use Psalm\Type\Atomic\TNamedObject;
-use Psalm\Type\Atomic\TTrue;
 use Psalm\Type\Union;
 
 /**
@@ -87,10 +85,8 @@ final class NovaWhenReturnTypeHandler implements MethodReturnTypeProviderInterfa
         }
 
         $conditionType = $nodeTypeProvider->getType($args[0]->value);
-        $conditionIsLiteralTrue = $conditionType !== null && $conditionType->isSingle()
-            && $conditionType->getSingleAtomic() instanceof TTrue;
-        $conditionIsLiteralFalse = $conditionType !== null && $conditionType->isSingle()
-            && $conditionType->getSingleAtomic() instanceof TFalse;
+        $conditionIsLiteralTrue = $conditionType !== null && $conditionType->isTrue();
+        $conditionIsLiteralFalse = $conditionType !== null && $conditionType->isFalse();
 
         if ($conditionIsLiteralTrue) {
             $types = $valueTypes;
