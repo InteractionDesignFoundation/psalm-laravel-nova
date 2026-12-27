@@ -143,6 +143,26 @@ final class AcceptanceTest extends TestCase
         );
     }
 
+    #[Test]
+    public function nova_make_counts_as_a_constructor_call(): void
+    {
+        $issues = $this->issuesIn('scenarios-unused/nova_make_constructor.php', 'tests/fixtures/psalm-unused.xml');
+
+        self::assertSame(
+            [
+                // PooledAction has its own make(), NeverCreatedField is referenced but never created.
+                ['text' => '__construct', 'line' => 55, 'type' => 'PossiblyUnusedMethod'],
+                ['text' => '__construct', 'line' => 66, 'type' => 'PossiblyUnusedMethod'],
+                ['text' => 'OrphanField', 'line' => 72, 'type' => 'UnusedClass'],
+            ],
+            array_map(
+                static fn(array $issue): array => ['text' => $issue['selected_text'], 'line' => $issue['line_from'], 'type' => $issue['type']],
+                $issues,
+            ),
+            "Unexpected Psalm issues in nova_make_constructor.php:\n".self::describe($issues),
+        );
+    }
+
     /** @return list<array{file_name: string, line_from: int, selected_text: string, type: string, message: string}> */
     private function issuesIn(string $fixtureRelativePath, string $configPath = 'tests/fixtures/psalm.xml'): array
     {
