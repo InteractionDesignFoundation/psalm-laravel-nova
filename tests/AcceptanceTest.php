@@ -143,6 +143,32 @@ final class AcceptanceTest extends TestCase
         );
     }
 
+    /** Nova passes these params by position, so a hook has to declare them even when it ignores them. */
+    #[Test]
+    public function params_nova_passes_to_hooks_are_not_reported_as_unused(): void
+    {
+        $issues = array_values(array_filter(
+            $this->issuesIn('scenarios-unused/nova_hook_params.php', 'tests/fixtures/psalm-unused.xml'),
+            // Whether the hook itself is reported as unused is a separate problem (#36).
+            static fn(array $issue): bool => $issue['type'] !== 'PossiblyUnusedMethod',
+        ));
+
+        self::assertSame(
+            [
+                ['text' => '$closureParam', 'type' => 'UnusedClosureParam'],
+                ['text' => '$helperParam', 'type' => 'UnusedParam'],
+                ['text' => '$demotedFields', 'type' => 'PossiblyUnusedParam'],
+                ['text' => '$thirdParam', 'type' => 'UnusedParam'],
+                ['text' => '$plainClassParam', 'type' => 'UnusedParam'],
+            ],
+            array_map(
+                static fn(array $issue): array => ['text' => $issue['selected_text'], 'type' => $issue['type']],
+                $issues,
+            ),
+            "Unexpected Psalm issues in nova_hook_params.php:\n".self::describe($issues),
+        );
+    }
+
     /** @return list<array{file_name: string, line_from: int, selected_text: string, type: string, message: string}> */
     private function issuesIn(string $fixtureRelativePath, string $configPath = 'tests/fixtures/psalm.xml'): array
     {
