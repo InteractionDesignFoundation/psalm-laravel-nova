@@ -5,6 +5,7 @@ namespace Scenarios\Unused\HookParams;
 use App\Models\Post;
 use Illuminate\Support\Collection;
 use Laravel\Nova\Actions\Action;
+use Laravel\Nova\Actions\ActionResponse;
 use Laravel\Nova\Fields\ActionFields;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Laravel\Nova\Metrics\Metric;
@@ -29,6 +30,7 @@ final class HookParamsResource extends Resource
             new PromotedTraitAction(),
             new DemotedTraitAction(),
             new ExtraParamAction(),
+            new AllHooksAction(),
         ];
     }
 
@@ -109,11 +111,29 @@ final class DemotedTraitAction extends Action
     }
 }
 
-/** Nova passes two arguments, so nothing justifies a third param. */
+/** Each hook declares every param Nova passes to it and reads none. */
+final class AllHooksAction extends Action
+{
+    /** @param Collection<int, Post> $models */
+    public function handleForUsers(ActionFields $fields, Collection $models): void {}
+
+    /** @param Collection<int, Post> $models */
+    public function failed(ActionFields $fields, Collection $models, \Throwable $exception): void {}
+
+    /** @param Collection<int, Post> $models */
+    public function failedForUsers(ActionFields $fields, Collection $models, \Throwable $exception): void {}
+
+    protected function dispatchRequestUsing(NovaRequest $request, ActionResponse $response, ActionFields $fields): void {}
+}
+
+/** Nothing justifies a param beyond the ones Nova passes. */
 final class ExtraParamAction extends Action
 {
     /** @param Collection<int, Post> $models */
     public function handle(ActionFields $fields, Collection $models, string $thirdParam = ''): void {}
+
+    /** @param Collection<int, Post> $models */
+    public function failed(ActionFields $fields, Collection $models, \Throwable $exception, string $fourthParam = ''): void {}
 }
 
 final class NotAnAction

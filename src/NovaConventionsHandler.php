@@ -2,6 +2,7 @@
 
 namespace InteractionDesignFoundation\PsalmLaravelNova;
 
+use InteractionDesignFoundation\PsalmLaravelNova\Support\NovaHooks;
 use InteractionDesignFoundation\PsalmLaravelNova\Support\StaticClassPropertyResolver;
 use Psalm\Codebase;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
@@ -32,30 +33,13 @@ use Psalm\Storage\PropertyStorage;
  *
  * Preferred order of mechanisms: declare convention members directly on the Nova base-class stub when
  * possible (a subclass's override then inherits the parent's "used" status for free, with nothing needed
- * here). Fall back to the programmatic marking below only for members that cannot live on a stub — e.g.
- * the open-ended `relatable*` methods, whose names are not fixed in advance.
+ * here). Fall back to the programmatic marking below only for members that cannot live on a stub — the
+ * open-ended `relatable*` methods and the action and metric hooks listed in NovaHooks.
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/867
  * @internal
  */
 final class NovaConventionsHandler implements AfterCodebasePopulatedInterface
 {
-    /**
-     * Hook methods Nova invokes by reflection that are *not* declared on the base class (so they are
-     * reported as unused rather than inheriting the parent's "used" status). Keyed by parent FQCN then
-     * lowercase method names.
-     *
-     * `Laravel\Nova\Actions\Action` declares `handleRequest()` / `handleUsing()` but not `handle()`:
-     * Nova calls the user's `handle()` via `method_exists()` + container dispatch, so a Nova action's
-     * `handle()` is a new method with no visible caller. Resource/Filter/Lens/Metric hook methods
-     * (`fields()`, `apply()`, `calculate()`, …) override base declarations and are therefore already
-     * considered used.
-     */
-    private const METHOD_LEVEL_BY_PARENT_CLASS = [
-        'laravel\nova\actions\action' => [
-            'handle',
-        ],
-    ];
-
     private const NOVA_RESOURCE = 'laravel\nova\resource';
 
     private const POLICY_PROPERTY = 'policy';
@@ -118,7 +102,7 @@ final class NovaConventionsHandler implements AfterCodebasePopulatedInterface
                 continue;
             }
 
-            self::markHookMethodsAsEntryPoints($classStorage, $provider);
+            self::markNovaHooksAsEntryPoints($classStorage, $provider);
 
             if (isset($classStorage->parent_classes[self::NOVA_RESOURCE])) {
                 // `Nova::resourcesIn(app_path('Nova'))` discovers resources by scanning the
@@ -265,20 +249,25 @@ final class NovaConventionsHandler implements AfterCodebasePopulatedInterface
         $storage->initialized_properties[$propertyName] = true;
     }
 
-    private static function markHookMethodsAsEntryPoints(
+    /** Each hook is taken on the class it appears on, so an inherited one is handled on its ancestor's pass. */
+    private static function markNovaHooksAsEntryPoints(
         ClassLikeStorage $classStorage,
         ClassLikeStorageProvider $provider
     ): void {
-        foreach (self::METHOD_LEVEL_BY_PARENT_CLASS as $parentClass => $methodNames) {
-            if (!isset($classStorage->parent_classes[$parentClass])) {
+        if (!NovaHooks::appliesTo($classStorage)) {
+            return;
+        }
+
+        foreach ($classStorage->appearing_method_ids as $methodName => $appearingMethodId) {
+            if ($appearingMethodId->fq_class_name !== $classStorage->name) {
                 continue;
             }
 
-            foreach ($methodNames as $methodName) {
-                $methodStorage = self::resolveMethodStorage($classStorage, $methodName, $provider);
-                if ($methodStorage instanceof MethodStorage) {
-                    self::markPublicMethodAsEntryPoint($methodStorage);
-                }
+            $methodStorage = self::resolveMethodStorage($classStorage, $methodName, $provider);
+            if ($methodStorage instanceof MethodStorage
+                && NovaHooks::passedParams($classStorage, $methodName, $methodStorage) !== null
+            ) {
+                self::markAsEntryPoint($methodStorage);
             }
         }
     }
@@ -379,7 +368,7 @@ final class NovaConventionsHandler implements AfterCodebasePopulatedInterface
         }
     }
 
-    /** Only public methods: Nova dispatches its hooks via reflection / `$instance->method()`, which requires public visibility. A non-public override is a real bug. */
+    /** For `relatable*()` hooks and Gate methods, which Nova calls from outside the class. */
     private static function markPublicMethodAsEntryPoint(MethodStorage $methodStorage): void
     {
         if ($methodStorage->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
