@@ -61,6 +61,37 @@ final class PooledAction extends Action
     }
 }
 
+/** A subclass `make()` that forwards to Nova's still constructs the subclass. */
+final class ForwardingAction extends Action
+{
+    public function __construct() {}
+
+    #[\Override]
+    public static function make(mixed ...$arguments): static
+    {
+        return parent::make(...$arguments);
+    }
+}
+
+final class TemplatedNotice extends Action
+{
+    public function __construct() {}
+}
+
+final class CachedNotice extends Action
+{
+    public function __construct() {}
+}
+
+/** Returns a Nova class from its own `make()`, which constructs nothing. */
+final class NoticePool
+{
+    public static function make(CachedNotice $cached): CachedNotice
+    {
+        return $cached;
+    }
+}
+
 final class NeverCreatedField extends Text
 {
     public function __construct(string $label)
@@ -91,7 +122,23 @@ final class ArticleResource extends Resource
             DraftBadge::draft(),
             $tagField::make('tags'),
             PooledAction::make(),
+            ForwardingAction::make(),
+            self::build(TemplatedNotice::class),
             NeverCreatedField::class,
         ];
+    }
+
+    public function pooled(CachedNotice $notice): CachedNotice
+    {
+        return NoticePool::make($notice);
+    }
+
+    /**
+     * @template T of TemplatedNotice
+     * @param class-string<T> $class
+     */
+    private static function build(string $class): TemplatedNotice
+    {
+        return $class::make();
     }
 }

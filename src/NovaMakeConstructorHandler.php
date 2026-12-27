@@ -2,11 +2,17 @@
 
 namespace InteractionDesignFoundation\PsalmLaravelNova;
 
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
+use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
+use Psalm\StatementsSource;
+use Psalm\Type\Atomic\TClassString;
+use Psalm\Type\Atomic\TLiteralClassString;
 use Psalm\Type\Atomic\TNamedObject;
 
 /**
@@ -34,30 +40,28 @@ final class NovaMakeConstructorHandler implements AfterExpressionAnalysisInterfa
         }
 
         $source = $event->getStatementsSource();
-        // make() returns `static`, so the call's type names the created class also for `static::`,
-        // `parent::` and `$class::` calls.
-        $type = $source->getNodeTypeProvider()->getType($expr);
-        if ($type === null) {
-            return null;
-        }
-
         $codebase = $event->getCodebase();
-        foreach ($type->getAtomicTypes() as $atomic) {
-            if (!$atomic instanceof TNamedObject || !$codebase->classlike_storage_provider->has($atomic->value)) {
+        $context = $event->getContext();
+        $isParent = $expr->class instanceof Name && $expr->class->toLowerString() === 'parent';
+
+        foreach (self::receivers($expr->class, $source, $context->self) as $receiver) {
+            if ($receiver === null || !$codebase->classlike_storage_provider->has($receiver)) {
                 continue;
             }
 
-            $make = $codebase->classlike_storage_provider->get($atomic->value)->declaring_method_ids['make'] ?? null;
+            $make = $codebase->classlike_storage_provider->get($receiver)->declaring_method_ids['make'] ?? null;
+            // `parent::make()` forwards the static class, so `new static` creates the calling one.
+            $created = $isParent ? $context->self : $receiver;
             // A class with its own make() decides itself what it constructs.
-            if ($make === null || mb_strtolower($make->fq_class_name) !== self::MAKEABLE) {
+            if ($created === null || $make === null || mb_strtolower($make->fq_class_name) !== self::MAKEABLE) {
                 continue;
             }
 
             // The same lookup `new Foo()` does: it records the use of the constructor.
             $codebase->methods->methodExists(
                 $codebase,
-                new MethodIdentifier($atomic->value, '__construct'),
-                $event->getContext()->calling_method_id,
+                new MethodIdentifier($created, '__construct'),
+                $context->calling_method_id,
                 null,
                 $source,
                 $source->getFilePath()
@@ -65,5 +69,33 @@ final class NovaMakeConstructorHandler implements AfterExpressionAnalysisInterfa
         }
 
         return null;
+    }
+
+    /**
+     * The classes the call names, whose make() runs. The call's result type would not do: any method
+     * may return a makeable class without constructing it.
+     * @return list<?string>
+     */
+    private static function receivers(Name | Expr $class, StatementsSource $source, ?string $self): array
+    {
+        if ($class instanceof Name) {
+            return [match ($class->toLowerString()) {
+                'self', 'static' => $self,
+                'parent' => $source->getParentFQCLN(),
+                default => ClassLikeAnalyzer::getFQCLNFromNameObject($class, $source->getAliases()),
+            }];
+        }
+
+        $receivers = [];
+        foreach ($source->getNodeTypeProvider()->getType($class)?->getAtomicTypes() ?? [] as $atomic) {
+            $receivers[] = match (true) {
+                $atomic instanceof TLiteralClassString, $atomic instanceof TNamedObject => $atomic->value,
+                // Includes `class-string<T>`: the class bounding the template.
+                $atomic instanceof TClassString => $atomic->as_type?->value,
+                default => null,
+            };
+        }
+
+        return $receivers;
     }
 }

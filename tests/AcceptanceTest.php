@@ -150,13 +150,15 @@ final class AcceptanceTest extends TestCase
 
         self::assertSame(
             [
-                // PooledAction has its own make(), NeverCreatedField is referenced but never created.
-                ['text' => '__construct', 'line' => 55, 'type' => 'PossiblyUnusedMethod'],
-                ['text' => '__construct', 'line' => 66, 'type' => 'PossiblyUnusedMethod'],
-                ['text' => 'OrphanField', 'line' => 72, 'type' => 'UnusedClass'],
+                // PooledAction has its own make(), the other two are referenced but never created.
+                'PossiblyUnusedMethod PooledAction::__construct',
+                'PossiblyUnusedMethod CachedNotice::__construct',
+                'PossiblyUnusedMethod NeverCreatedField::__construct',
+                'UnusedClass OrphanField',
             ],
+            // The fixture's own names, so that editing the fixture does not move the assertion.
             array_map(
-                static fn(array $issue): array => ['text' => $issue['selected_text'], 'line' => $issue['line_from'], 'type' => $issue['type']],
+                static fn(array $issue): string => $issue['type'].' '.preg_replace('/^.*\\\\Make\\\\([\w:]+).*$/', '$1', $issue['message']),
                 $issues,
             ),
             "Unexpected Psalm issues in nova_make_constructor.php:\n".self::describe($issues),
