@@ -98,7 +98,7 @@ The action, action-event and dependent-field stubs fix the same kind of vendor m
 
 The `ActionEvent` and `ActionResponse` stubs declare only the members they change and are merged with Nova's classes, so everything else (`ActionEvent::forResourceUpdate()`, its relations and properties, `ActionResponse::message()`, `danger()`, …) stays as Nova declares it.
 
-`Filterable::filterable()`'s query parameter accepts either a concrete `Illuminate\Database\Eloquent\Builder` or a `Relation`, since Nova passes a `Relation` for relationship-index requests. Typing a closure against only one of the two type-checks even for a field that's reachable through both request kinds. Type against the shared `Illuminate\Contracts\Database\Eloquent\Builder` contract instead if a field needs to be safe against both.
+`Filterable::filterable()`'s query parameter accepts either a concrete `Illuminate\Database\Eloquent\Builder` or a `Relation`, since Nova passes a `Relation` for relationship-index requests. Typing a closure against only one of the two type-checks even for a field that's reachable through both request kinds — type against the shared `Illuminate\Contracts\Database\Eloquent\Builder` contract instead if a field needs to be safe against both.
 
 ## Requirements
 

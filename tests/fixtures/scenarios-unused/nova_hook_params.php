@@ -27,6 +27,7 @@ final class HookParamsResource extends Resource
             new OpenActionChild(),
             new TraitAction(),
             new AliasedTraitAction(),
+            new NestedAliasAction(),
             new PromotedTraitAction(),
             new DemotedTraitAction(),
             new ExtraParamAction(),
@@ -84,6 +85,24 @@ final class AliasedTraitAction extends Action
     use RunsNothing {
         run as handle;
     }
+}
+
+trait RunsNested
+{
+    public function run(ActionFields $nestedFields): void {}
+}
+
+trait AliasesNested
+{
+    use RunsNested {
+        run as handle;
+    }
+}
+
+/** The alias belongs to the outer trait, not to the action. */
+final class NestedAliasAction extends Action
+{
+    use AliasesNested;
 }
 
 trait HandlesProtected

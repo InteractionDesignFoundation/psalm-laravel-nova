@@ -37,12 +37,10 @@ final class NovaHookParamHandler implements AfterFunctionLikeAnalysisInterface
             return null;
         }
 
-        $methodId = $analyzer->getMethodId();
-        $lowercaseMethodId = mb_strtolower((string) $methodId);
-        // Not only the method's own name: a class can import a trait method as a hook (`use T { run as handle; }`).
-        $ownName = mb_strtolower($methodId->method_name);
-        foreach ([$ownName, ...array_keys($classStorage->trait_alias_map, $ownName, true)] as $name) {
-            if (mb_strtolower((string) ($classStorage->declaring_method_ids[$name] ?? '')) !== $lowercaseMethodId) {
+        $methodId = mb_strtolower((string) $analyzer->getMethodId());
+        // Not only the method's own name: a class or its traits can import a method as a hook (`use T { run as handle; }`).
+        foreach ($classStorage->declaring_method_ids as $name => $declaringMethodId) {
+            if (mb_strtolower((string) $declaringMethodId) !== $methodId) {
                 continue;
             }
 
@@ -52,7 +50,7 @@ final class NovaHookParamHandler implements AfterFunctionLikeAnalysisInterface
             }
 
             foreach (array_keys(\array_slice($method->params, 0, $passedParams)) as $offset) {
-                $codebase->file_reference_provider->addMethodParamUse($lowercaseMethodId, $offset, $lowercaseMethodId, $analyzer->getFilePath());
+                $codebase->file_reference_provider->addMethodParamUse($methodId, $offset, $methodId, $analyzer->getFilePath());
             }
         }
 
