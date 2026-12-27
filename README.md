@@ -52,15 +52,18 @@ The property value is validated (it must exist and be a genuine `Model` subclass
 Under `findUnusedCode="true"`, the classes and members Nova reaches by reflection have no visible call site. `NovaConventionsHandler` marks the ones that stubs cannot express as entry points, the same signal an `@api` docblock carries, so Psalm treats them as reachable *and* keeps alive whatever they call:
 
 - a resource's open-ended `relatable{FieldName}()` query methods;
-- an action's `handle()`, which Nova dispatches through `method_exists()` and the container rather than a base-class declaration;
+- the hooks Nova calls on an action although its base class does not declare them: `handle()`, `handleFor{Models}()` (such as `handleForUsers()`), `failed()`, `failedFor{Models}()` and `dispatchRequestUsing()`;
+- a metric's `calculate()`, which `Metric` does not declare either;
 - the Gate methods (`viewAny`, `view`, `create`, …) of the policy a resource names in `public static $policy`, which Nova reaches via `authorizedTo()` → `Gate::callPolicyMethod()`;
 - the resource class itself, since `Nova::resourcesIn(app_path('Nova'))` discovers resources by scanning a directory and never names them.
 
 A call to `make()` from Nova's `Makeable` trait also counts as a constructor call, so `NovaMakeConstructorHandler` records it and a class created only that way keeps its constructor used.
 
-Marking rather than suppressing matters since `psalm/psalm-plugin-api` 0.2.0, where suppressing an unused-code issue silences the report for that one symbol only: a private helper called from nothing but a hook would still be reported `UnusedMethod`. A hook shared through a trait is marked on the trait, which is where Psalm reads the flag from. Hook methods that override a base declaration (`fields()`, `apply()`, `calculate()`, …) already inherit the parent's "used" status from the stubs and need nothing here.
+Marking rather than suppressing matters since `psalm/psalm-plugin-api` 0.2.0, where suppressing an unused-code issue silences the report for that one symbol only: a private helper called from nothing but a hook would still be reported `UnusedMethod`. A hook shared through a trait is marked on the trait, which is where Psalm reads the flag from. Hook methods that override a base declaration (`fields()`, `apply()`, …) already inherit the parent's "used" status and need nothing here.
 
-`NovaHookParamHandler` covers the params Nova passes to a hook by position: the first two of an action's `handle($fields, $models)` and of a metric's `calculate($request, $model)` are not reported as `UnusedParam` or `PossiblyUnusedParam` when the hook ignores them. Any other param is still checked.
+A hook has to be visible enough for Nova to call it. `dispatchRequestUsing()` and `calculate()` may be `protected`, because Nova's base class calls them on `$this`. The other hooks must be `public`. A hook that is less visible than that is still reported.
+
+`NovaHookParamHandler` covers the params Nova passes to the same hooks by position. An ignored param is not reported as `UnusedParam` or `PossiblyUnusedParam` when it is among the first two of `handle($fields, $models)`, `handleFor{Models}($fields, $models)` and `calculate($request, $model)`, or among the first three of `failed($fields, $models, $exception)`, `failedFor{Models}($fields, $models, $exception)` and `dispatchRequestUsing($request, $response, $fields)`. Any other param is still checked.
 
 Marking the resource class is the one broad step, so it applies only when `findUnusedCode` is on. It also stops Psalm checking that resource's public surface (an unread public property or an uncalled public method goes unreported) and silences `ClassMustBeFinal` for it. The remaining suppressions are on `$policy`, which the stub declares but the real Nova `Resource` does not: `NonInvariantPropertyType`, only for declarations compatible with the stub's `string` (`public static int $policy` still raises), and `MissingOverrideAttribute`, only when no real ancestor declares `$policy` (PHP rejects `#[\Override]` on a property with no parent declaration).
 

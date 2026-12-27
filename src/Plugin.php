@@ -14,6 +14,7 @@ final class Plugin implements PluginEntryPointInterface
         // Psalm's registerHooksFromClass() uses class_exists(..., autoload: false), so the handler
         // (and the shared helper it references) must already be loaded (mirrors how
         // psalm/plugin-laravel registers its own handlers).
+        require_once __DIR__.'/Support/NovaHooks.php';
         require_once __DIR__.'/Support/NovaQueryBuilderParamNarrower.php';
         require_once __DIR__.'/Support/StaticClassPropertyResolver.php';
         require_once __DIR__.'/NovaResourceQueryMethodHandler.php';

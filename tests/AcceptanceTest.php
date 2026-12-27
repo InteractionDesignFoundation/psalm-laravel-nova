@@ -165,22 +165,52 @@ final class AcceptanceTest extends TestCase
         );
     }
 
+    /** Nova's base classes declare none of these hooks, so each is kept alive by the plugin alone. */
+    #[Test]
+    public function nova_hooks_are_not_reported_as_unused(): void
+    {
+        $issues = $this->issuesIn('scenarios-unused/nova_hooks.php', 'tests/fixtures/psalm-unused.xml');
+        // By symbol name, so that editing the fixture does not move the assertion.
+        $reported = array_map(
+            static fn(array $issue): string => $issue['type'].' '.preg_replace('/^.*\\\\Hooks\\\\([\w:]+).*$/', '$1', $issue['message']),
+            $issues,
+        );
+        sort($reported);
+
+        self::assertSame(
+            [
+                'PossiblyUnusedMethod CancelOrders::failedFor',
+                'PossiblyUnusedMethod CancelOrders::handleFor',
+                'PossiblyUnusedMethod NotNova::calculate',
+                'PossiblyUnusedMethod NotNova::failed',
+                'PossiblyUnusedMethod OrdersPerDay::neverCalled',
+                'PossiblyUnusedMethod ProtectedHooks::failed',
+                'PossiblyUnusedMethod ProtectedHooks::handle',
+                'UnusedClass UnreferencedAction',
+                'UnusedClass UnreferencedMetric',
+                'UnusedMethod PrivateDispatch::dispatchRequestUsing',
+                'UnusedMethod PrivateMetric::calculate',
+            ],
+            $reported,
+            "Unexpected Psalm issues in nova_hooks.php:\n".self::describe($issues),
+        );
+    }
+
     /** Nova passes these params by position, so a hook has to declare them even when it ignores them. */
     #[Test]
     public function params_nova_passes_to_hooks_are_not_reported_as_unused(): void
     {
-        $issues = array_values(array_filter(
-            $this->issuesIn('scenarios-unused/nova_hook_params.php', 'tests/fixtures/psalm-unused.xml'),
-            // Whether the hook itself is reported as unused is a separate problem (#36).
-            static fn(array $issue): bool => $issue['type'] !== 'PossiblyUnusedMethod',
-        ));
+        $issues = $this->issuesIn('scenarios-unused/nova_hook_params.php', 'tests/fixtures/psalm-unused.xml');
 
         self::assertSame(
             [
                 ['text' => '$closureParam', 'type' => 'UnusedClosureParam'],
                 ['text' => '$helperParam', 'type' => 'UnusedParam'],
+                // Nova cannot call the hook a trait adaptation demoted.
+                ['text' => 'handle', 'type' => 'PossiblyUnusedMethod'],
                 ['text' => '$demotedFields', 'type' => 'PossiblyUnusedParam'],
                 ['text' => '$thirdParam', 'type' => 'UnusedParam'],
+                ['text' => '$fourthParam', 'type' => 'UnusedParam'],
                 ['text' => '$plainClassParam', 'type' => 'UnusedParam'],
             ],
             array_map(
