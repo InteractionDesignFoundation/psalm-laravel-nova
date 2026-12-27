@@ -25,7 +25,7 @@ final class WarningHeading extends Text
 /** An action uses `Makeable` without extending `Element`. */
 final class NotifyAuthor extends Action
 {
-    public function __construct(string $channel) {}
+    public function __construct(string $_channel) {}
 }
 
 final class DraftBadge extends Text
@@ -112,7 +112,7 @@ final class OrphanField extends Text
 final class ArticleResource extends Resource
 {
     /** @return list<mixed> */
-    public function fields(NovaRequest $request): array
+    public function fields(NovaRequest $_request): array
     {
         $tagField = TagField::class;
 

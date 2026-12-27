@@ -324,6 +324,16 @@ namespace Laravel\Nova\Support {
 
 namespace Laravel\Nova\Metrics {
     trait HasHelpText {}
+
+    /** Like the real class, calls `calculate()` without declaring it. */
+    abstract class Metric extends \Laravel\Nova\Element
+    {
+        /** @return mixed */
+        public function resolve(\Laravel\Nova\Http\Requests\NovaRequest $request)
+        {
+            return $this->calculate($request);
+        }
+    }
 }
 
 namespace Laravel\Nova\Http\Requests {
