@@ -56,6 +56,8 @@ Under `findUnusedCode="true"`, the classes and members Nova reaches by reflectio
 - the Gate methods (`viewAny`, `view`, `create`, …) of the policy a resource names in `public static $policy`, which Nova reaches via `authorizedTo()` → `Gate::callPolicyMethod()`;
 - the resource class itself, since `Nova::resourcesIn(app_path('Nova'))` discovers resources by scanning a directory and never names them.
 
+A call to `make()` from Nova's `Makeable` trait also counts as a constructor call, so `NovaMakeConstructorHandler` records it and a class created only that way keeps its constructor used.
+
 Marking rather than suppressing matters since `psalm/psalm-plugin-api` 0.2.0, where suppressing an unused-code issue silences the report for that one symbol only: a private helper called from nothing but a hook would still be reported `UnusedMethod`. A hook shared through a trait is marked on the trait, which is where Psalm reads the flag from. Hook methods that override a base declaration (`fields()`, `apply()`, `calculate()`, …) already inherit the parent's "used" status from the stubs and need nothing here.
 
 `NovaHookParamHandler` covers the params Nova passes to a hook by position: the first two of an action's `handle($fields, $models)` and of a metric's `calculate($request, $model)` are not reported as `UnusedParam` or `PossiblyUnusedParam` when the hook ignores them. Any other param is still checked.

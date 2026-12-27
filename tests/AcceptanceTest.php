@@ -143,6 +143,28 @@ final class AcceptanceTest extends TestCase
         );
     }
 
+    #[Test]
+    public function nova_make_counts_as_a_constructor_call(): void
+    {
+        $issues = $this->issuesIn('scenarios-unused/nova_make_constructor.php', 'tests/fixtures/psalm-unused.xml');
+
+        self::assertSame(
+            [
+                // PooledAction has its own make(), the other two are referenced but never created.
+                'PossiblyUnusedMethod PooledAction::__construct',
+                'PossiblyUnusedMethod CachedNotice::__construct',
+                'PossiblyUnusedMethod NeverCreatedField::__construct',
+                'UnusedClass OrphanField',
+            ],
+            // The fixture's own names, so that editing the fixture does not move the assertion.
+            array_map(
+                static fn(array $issue): string => $issue['type'].' '.preg_replace('/^.*\\\\Make\\\\([\w:]+).*$/', '$1', $issue['message']),
+                $issues,
+            ),
+            "Unexpected Psalm issues in nova_make_constructor.php:\n".self::describe($issues),
+        );
+    }
+
     /** Nova passes these params by position, so a hook has to declare them even when it ignores them. */
     #[Test]
     public function params_nova_passes_to_hooks_are_not_reported_as_unused(): void

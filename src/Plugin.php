@@ -22,6 +22,7 @@ final class Plugin implements PluginEntryPointInterface
         require_once __DIR__.'/NovaConventionsHandler.php';
         require_once __DIR__.'/NovaFieldAuthorizationHandler.php';
         require_once __DIR__.'/NovaHookParamHandler.php';
+        require_once __DIR__.'/NovaMakeConstructorHandler.php';
 
         $registration->registerHooksFromClass(NovaResourceQueryMethodHandler::class);
         $registration->registerHooksFromClass(NovaMakeSignatureHandler::class);
@@ -29,6 +30,7 @@ final class Plugin implements PluginEntryPointInterface
         $registration->registerHooksFromClass(NovaConventionsHandler::class);
         $registration->registerHooksFromClass(NovaFieldAuthorizationHandler::class);
         $registration->registerHooksFromClass(NovaHookParamHandler::class);
+        $registration->registerHooksFromClass(NovaMakeConstructorHandler::class);
 
         // Nova stubs that fix vendor signatures Psalm cannot resolve (and template Resource so a
         // resource can declare its model via @extends). Shipped with the package so it stays
