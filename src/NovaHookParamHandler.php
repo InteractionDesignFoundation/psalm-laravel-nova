@@ -54,7 +54,9 @@ final class NovaHookParamHandler implements AfterFunctionLikeAnalysisInterface
             }
 
             // `use T { handle as protected; }` changes the visibility on the using class only.
-            $visibility = $classStorage->trait_visibility_map[$hook] ?? $method->visibility;
+            $visibility = isset($classStorage->methods[$hook])
+                ? $method->visibility
+                : $classStorage->trait_visibility_map[$hook] ?? $method->visibility;
             if ($visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
                 continue;
             }
