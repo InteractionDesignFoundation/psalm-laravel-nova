@@ -149,14 +149,15 @@ final class AcceptanceTest extends TestCase
     {
         $issues = array_values(array_filter(
             $this->issuesIn('scenarios-unused/nova_hook_params.php', 'tests/fixtures/psalm-unused.xml'),
-            // calculate() itself is still reported as unused, which is a separate problem (#36).
-            static fn(array $issue): bool => $issue['type'] !== 'PossiblyUnusedMethod' || $issue['selected_text'] !== 'calculate',
+            // Whether the hook itself is reported as unused is a separate problem (#36).
+            static fn(array $issue): bool => $issue['type'] !== 'PossiblyUnusedMethod',
         ));
 
         self::assertSame(
             [
                 ['text' => '$closureParam', 'type' => 'UnusedClosureParam'],
                 ['text' => '$helperParam', 'type' => 'UnusedParam'],
+                ['text' => '$demotedFields', 'type' => 'PossiblyUnusedParam'],
                 ['text' => '$thirdParam', 'type' => 'UnusedParam'],
                 ['text' => '$plainClassParam', 'type' => 'UnusedParam'],
             ],

@@ -21,7 +21,15 @@ final class HookParamsResource extends Resource
     #[\Override]
     public function actions(NovaRequest $request): array
     {
-        return [new FinalAction(), new OpenActionChild(), new TraitAction(), new AliasedTraitAction(), new ExtraParamAction()];
+        return [
+            new FinalAction(),
+            new OpenActionChild(),
+            new TraitAction(),
+            new AliasedTraitAction(),
+            new PromotedTraitAction(),
+            new DemotedTraitAction(),
+            new ExtraParamAction(),
+        ];
     }
 
     /** @return list<Metric> */
@@ -73,6 +81,31 @@ final class AliasedTraitAction extends Action
 {
     use RunsNothing {
         run as handle;
+    }
+}
+
+trait HandlesProtected
+{
+    protected function handle(ActionFields $promotedFields): void {}
+}
+
+final class PromotedTraitAction extends Action
+{
+    use HandlesProtected {
+        handle as public;
+    }
+}
+
+trait HandlesPublic
+{
+    public function handle(ActionFields $demotedFields): void {}
+}
+
+/** Nova cannot call a protected hook. */
+final class DemotedTraitAction extends Action
+{
+    use HandlesPublic {
+        handle as protected;
     }
 }
 

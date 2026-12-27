@@ -35,11 +35,7 @@ final class NovaHookParamHandler implements AfterFunctionLikeAnalysisInterface
         $analyzer = $event->getStatementsSource();
         $method = $event->getFunctionlikeStorage();
         $self = $event->getContext()->self;
-        if (!$analyzer instanceof MethodAnalyzer
-            || !$method instanceof MethodStorage
-            || $method->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC
-            || $self === null
-        ) {
+        if (!$analyzer instanceof MethodAnalyzer || !$method instanceof MethodStorage || $self === null) {
             return null;
         }
 
@@ -54,6 +50,12 @@ final class NovaHookParamHandler implements AfterFunctionLikeAnalysisInterface
             // Not the method's own name: a class can import a trait method as a hook (`use T { run as handle; }`).
             $methodId = mb_strtolower((string) $analyzer->getMethodId());
             if (mb_strtolower((string) ($classStorage->declaring_method_ids[$hook] ?? '')) !== $methodId) {
+                continue;
+            }
+
+            // `use T { handle as protected; }` changes the visibility on the using class only.
+            $visibility = $classStorage->trait_visibility_map[$hook] ?? $method->visibility;
+            if ($visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
                 continue;
             }
 
