@@ -23,7 +23,11 @@
              Nova hook is never pure anyway. -->
         <MissingImmutableAnnotation errorLevel="suppress"/>
         <MissingPureAnnotation errorLevel="suppress"/>
-        <UnusedParam errorLevel="suppress"/>
+        <UnusedParam>
+            <errorLevel type="suppress">
+                <file name="scenarios-unused/nova_entry_points.php"/>
+            </errorLevel>
+        </UnusedParam>
     </issueHandlers>
 
     <plugins>
